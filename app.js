@@ -5,7 +5,10 @@ import {
   limitToLast, limit, onSnapshot, serverTimestamp, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const $ = s => document.querySelector(s);
+const BUILD = "3";
+const dummy = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : dummy()), set: () => true, apply: () => dummy() });
+const $ = s => document.querySelector(s) || dummy();
+if (document.querySelector('meta[name="build"]')?.content !== BUILD) setTimeout(() => { const t = document.getElementById("toast"); if (t) { t.textContent = "Some files are old. Upload ALL files (index.html, app.js, style.css, firebase-config.js) and refresh."; t.classList.remove("hidden"); } }, 1500);
 const el = (t, c = "", txt = "") => { const e = document.createElement(t); if (c) e.className = c; if (txt) e.textContent = txt; return e; };
 const show = id => document.querySelectorAll(".screen").forEach(s => s.classList.toggle("hidden", s.id !== id));
 const DAY = 864e5, EMOJIS = ["❤️", "😂", "👍", "😮", "😢", "🔥"], CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -62,11 +65,11 @@ $("#add").onclick = async () => {
 const newChat = (o, kind) => ({ members: [me, o], status: "open", kind, createdAt: serverTimestamp(), expireAt: new Date(Date.now() + 7 * DAY) });
 
 function watchChats() {
-  onSnapshot(query(collection(db, "chats"), where("members", "array-contains", me)), s => {
-    if (searching) s.docChanges().forEach(ch => {
-      const c = ch.doc.data();
-      if (ch.type !== "removed" && c.kind === "random" && c.status === "open" && (!c.createdAt || c.createdAt.toMillis() > searchStart - 30000)) { stopSearch(false); openChat(ch.doc.id); }
-    });
+  onSnapshot(query(collection(db, "chats"), where("members", "array-contains", me)), { includeMetadataChanges: true }, s => {
+    if (searching) {
+      const hit = s.docs.find(d => { const c = d.data(); return !d.metadata.hasPendingWrites && c.kind === "random" && c.status === "open" && c.createdAt && c.createdAt.toMillis() > searchStart - 30000; });
+      if (hit) { stopSearch(false); openChat(hit.id); return; }
+    }
     const ul = $("#chat-list"); ul.replaceChildren();
     const open = s.docs.filter(d => d.data().status === "open")
       .sort((a, b) => (b.data().createdAt?.seconds || 9e9) - (a.data().createdAt?.seconds || 9e9));
@@ -91,15 +94,18 @@ async function startSearch() {
     await setDoc(qref, { uid: me, status: "waiting", ts: Date.now() });
   } catch (e) { searching = false; show("home"); return toast("Could not join the queue: " + e.code); }
 
-  qUnsub = onSnapshot(qref, s => { const d = s.data(); if (searching && d?.status === "matched") { const id = d.chatId; stopSearch(false); openChat(id); } });
-  lUnsub = onSnapshot(query(collection(db, "queue"), where("ts", ">", Date.now() - 40000), limit(15)), s => { cands = s.docs.map(d => d.data()); tryMatch(); });
-  beatT = setInterval(() => updateDoc(qref, { ts: Date.now() }).catch(() => {}), 15000);
+  qUnsub = onSnapshot(qref, { includeMetadataChanges: true }, s => {
+    if (s.metadata.hasPendingWrites) return; // ignore optimistic local writes (a rejected claim must not open a phantom chat)
+    const d = s.data(); if (searching && d?.status === "matched") { const id = d.chatId; stopSearch(false); openChat(id); }
+  });
+  lUnsub = onSnapshot(query(collection(db, "queue"), where("ts", ">", Date.now() - 20000), limit(15)), s => { cands = s.docs.map(d => d.data()); tryMatch(); });
+  beatT = setInterval(() => updateDoc(qref, { ts: Date.now() }).catch(() => {}), 8000);
   tickT = setInterval(tryMatch, 4000);
 }
 
 async function tryMatch() {
   if (!searching || busy) return;
-  const fresh = Date.now() - 40000;
+  const fresh = Date.now() - 20000;
   const list = cands.filter(c => c.uid !== me && c.status === "waiting" && c.ts > fresh && !blocks.has(c.uid));
   if (!list.length) return;
   busy = true;
@@ -112,6 +118,8 @@ async function tryMatch() {
   busy = false;
 }
 
+addEventListener("pagehide", () => { if (searching && me) deleteDoc(doc(db, "queue", me)).catch(() => {}); });
+
 function stopSearch(cancel) {
   searching = false;
   qUnsub?.(); lUnsub?.(); clearInterval(tickT); clearInterval(beatT);
@@ -120,13 +128,18 @@ function stopSearch(cancel) {
   if (cancel) show("home");
 }
 
+function ask(msg) {
+  return new Promise(res => { const d = $("#cdlg"); $("#cmsg").textContent = msg; d.returnValue = ""; d.onclose = () => res(d.returnValue === "yes"); d.showModal(); });
+}
+
 /* ---------- chat ---------- */
 function openChat(id) {
   closeChat(); chatId = id; lastMsgs = [];
   $("#msgs").replaceChildren(); $("#banner").classList.add("hidden"); $("#msg-in").disabled = false;
   show("chat"); setTimeout(() => $("#msg-in").focus(), 100);
   chatUnsubs.push(onSnapshot(doc(db, "chats", id), s => {
-    const c = s.data(); if (!c) return;
+    const c = s.data();
+    if (!c) { if (!s.metadata.hasPendingWrites && !s.metadata.fromCache) { toast("This chat no longer exists"); goHome(); } return; }
     other = c.members.find(m => m !== me);
     const ended = c.status !== "open";
     $("#banner").classList.toggle("hidden", !ended);
@@ -164,24 +177,30 @@ function react(mid, emoji, current) {
   updateDoc(doc(db, "chats", chatId, "messages", mid), { ["reactions." + me]: current === emoji ? deleteField() : emoji }).catch(() => toast("Could not add reaction"));
 }
 
-$("#form").onsubmit = async e => {
-  e.preventDefault();
+async function send() {
   const inp = $("#msg-in"), text = inp.value.trim();
   if (!text || !chatId) return;
   if (Date.now() - lastSend < 600) return toast("Slow down a little");
-  lastSend = Date.now(); inp.value = "";
+  lastSend = Date.now(); inp.value = ""; inp.style.height = "";
   try { await addDoc(collection(db, "chats", chatId, "messages"), { from: me, text, ts: serverTimestamp(), reactions: {}, expireAt: new Date(Date.now() + 7 * DAY) }); }
-  catch (err) { inp.value = text; toast("Message not sent"); }
-};
+  catch (err) {
+    inp.value = text; let why = "";
+    try { const c = (await getDoc(doc(db, "chats", chatId))).data(); if (c && c.status !== "open") why = " (the other person ended this chat)"; } catch (e2) { why = " (cannot read chat: " + (e2.code || e2.message) + ")"; }
+    toast("Message not sent: " + (err.code || err.message) + why, 9000);
+  }
+}
+$("#send").onclick = send;
+$("#msg-in").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+$("#msg-in").oninput = e => { e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px"; };
 
 $("#btn-end").onclick = async () => {
-  if (!confirm("End this chat?")) return;
+  if (!(await ask("End this chat?"))) return;
   await endChat(); goHome();
 };
 const endChat = () => updateDoc(doc(db, "chats", chatId), { status: "ended", endedBy: me }).catch(() => {});
 
 $("#btn-block").onclick = async () => {
-  if (!other || !confirm("Block this user? The chat will end.")) return;
+  if (!other || !(await ask("Block this user? The chat will end."))) return;
   try { await setDoc(doc(db, "users", me, "blocks", other), { ts: serverTimestamp() }); } catch (e) { return toast("Could not block"); }
   await endChat(); toast("User blocked"); goHome();
 };
