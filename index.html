@@ -3,63 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="build" content="3">
+<meta name="theme-color" content="#6c5ce7">
 <title>GDC Stranger</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="bg"></div>
 
 <main id="loading" class="screen center"><div class="spinner"></div><p>Loading…</p></main>
 
 <main id="home" class="screen hidden">
   <header class="hero">
-    <h1>GDC Stranger</h1>
-    <p>Nobody knows anybody. Come in, talk, leave when you are done.</p>
+    <div class="logo">G</div>
+    <div>
+      <h1>GDC Stranger</h1>
+      <p>Meet someone new. Talk. Leave whenever you want.</p>
+    </div>
   </header>
-  <section class="panel">
-    <div class="uid-row">
-      <div><small>Your UID</small><strong id="my-code">······</strong></div>
-      <button id="copy-code" class="ghost">Copy</button>
+  <div class="chips"><span>🕶 Anonymous</span><span>⚡ No sign-up</span><span>🛡 Block &amp; report</span></div>
+
+  <div class="grid">
+    <div>
+      <section class="panel">
+        <div class="uid-row">
+          <div><small>Your UID · share it so friends can find you</small><strong id="my-code">······</strong></div>
+          <button id="copy-code" class="ghost" type="button">Copy</button>
+        </div>
+        <button id="start" class="primary big" type="button">Talk to a stranger</button>
+      </section>
+      <section class="panel">
+        <label for="uid-in">Have a friend's UID?</label>
+        <div class="inline">
+          <input id="uid-in" name="friend-uid" type="text" maxlength="6" placeholder="e.g. K7P2QX" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" data-lpignore="true" data-1p-ignore>
+          <button id="add" class="primary" type="button">Chat</button>
+        </div>
+      </section>
     </div>
-    <button id="start" class="primary big">Talk to a stranger</button>
-  </section>
-  <section class="panel">
-    <label for="uid-in">Know someone's UID? Start a chat directly</label>
-    <div class="inline">
-      <input id="uid-in" maxlength="6" placeholder="e.g. K7P2QX" autocomplete="off" autocapitalize="characters">
-      <button id="add" class="primary">Start chat</button>
-    </div>
-  </section>
-  <section class="panel">
-    <h2>Active chats</h2>
-    <ul id="chat-list" class="list"><li class="muted">No chats yet</li></ul>
-  </section>
+    <section class="panel">
+      <h2>Your chats</h2>
+      <ul id="chat-list" class="list"><li class="muted">No chats yet</li></ul>
+    </section>
+  </div>
+  <p class="foot">GDC Stranger · be kind, be safe</p>
 </main>
 
 <main id="searching" class="screen center hidden">
   <div class="pulse"></div>
   <h2>Looking for someone…</h2>
   <p class="muted">You will be matched automatically as soon as someone joins.</p>
-  <button id="cancel" class="ghost">Cancel</button>
+  <button id="cancel" class="ghost" type="button">Cancel</button>
 </main>
 
 <main id="chat" class="screen hidden">
   <header class="bar">
-    <button id="back" class="icon" aria-label="Back">‹</button>
-    <div class="who"><strong>Stranger</strong><small id="chat-state">Online chat</small></div>
-    <button id="btn-block" class="icon" title="Block" aria-label="Block">🚫</button>
-    <button id="btn-report" class="icon" title="Report" aria-label="Report">⚑</button>
-    <button id="btn-end" class="danger">End chat</button>
+    <button id="back" class="icon" type="button" aria-label="Back">‹</button>
+    <div class="avatar">?</div>
+    <div class="who"><strong>Stranger</strong><small id="chat-state"><span class="dot"></span>Online chat</small></div>
+    <button id="btn-next" class="ghost small" type="button">Next</button>
+    <button id="btn-block" class="icon" type="button" title="Block" aria-label="Block">🚫</button>
+    <button id="btn-report" class="icon" type="button" title="Report" aria-label="Report">⚑</button>
+    <button id="btn-end" class="danger" type="button">End</button>
   </header>
   <div id="msgs" class="msgs"></div>
-  <div id="banner" class="banner hidden">This chat has ended. <button id="banner-home" class="link">Back to home</button></div>
-  <form id="form" class="composer" autocomplete="off">
-    <input id="msg-in" maxlength="500" placeholder="Type a message… (tap a message to react)">
-    <button class="primary" type="submit">Send</button>
-  </form>
+  <div id="banner" class="banner hidden">This chat has ended. <button id="banner-home" class="link" type="button">Back to home</button></div>
+  <div class="composer">
+    <textarea id="msg-in" name="gdc-message" rows="1" maxlength="500" placeholder="Type a message…" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="send" data-lpignore="true" data-1p-ignore data-form-type="other"></textarea>
+    <button id="send" class="primary" type="button">Send</button>
+  </div>
 </main>
+
+<dialog id="cdlg">
+  <form method="dialog">
+    <p id="cmsg"></p>
+    <div class="inline"><button value="no" class="ghost">Cancel</button><button value="yes" class="primary">Yes</button></div>
+  </form>
+</dialog>
 
 <dialog id="rdlg">
   <form method="dialog" id="rform">
@@ -72,9 +94,9 @@
       <option>Threats</option>
       <option>Something else</option>
     </select>
-    <textarea id="r-note" maxlength="300" rows="3" placeholder="Anything else to add? (optional)"></textarea>
+    <textarea id="r-note" name="report-note" maxlength="300" rows="3" autocomplete="off" placeholder="Anything else to add? (optional)"></textarea>
     <p class="muted">The last 10 messages will be attached as evidence.</p>
-    <div class="inline"><button value="cancel" class="ghost" type="button" id="r-cancel">Cancel</button><button class="primary" type="submit">Send</button></div>
+    <div class="inline"><button class="ghost" type="button" id="r-cancel">Cancel</button><button class="primary" type="submit">Submit</button></div>
   </form>
 </dialog>
 
