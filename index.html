@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GDC Stranger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<main id="loading" class="screen center"><div class="spinner"></div><p>Loading…</p></main>
+
+<main id="home" class="screen hidden">
+  <header class="hero">
+    <h1>GDC Stranger</h1>
+    <p>Nobody knows anybody. Come in, talk, leave when you are done.</p>
+  </header>
+  <section class="panel">
+    <div class="uid-row">
+      <div><small>Your UID</small><strong id="my-code">······</strong></div>
+      <button id="copy-code" class="ghost">Copy</button>
+    </div>
+    <button id="start" class="primary big">Talk to a stranger</button>
+  </section>
+  <section class="panel">
+    <label for="uid-in">Know someone's UID? Start a chat directly</label>
+    <div class="inline">
+      <input id="uid-in" maxlength="6" placeholder="e.g. K7P2QX" autocomplete="off" autocapitalize="characters">
+      <button id="add" class="primary">Start chat</button>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Active chats</h2>
+    <ul id="chat-list" class="list"><li class="muted">No chats yet</li></ul>
+  </section>
+</main>
+
+<main id="searching" class="screen center hidden">
+  <div class="pulse"></div>
+  <h2>Looking for someone…</h2>
+  <p class="muted">You will be matched automatically as soon as someone joins.</p>
+  <button id="cancel" class="ghost">Cancel</button>
+</main>
+
+<main id="chat" class="screen hidden">
+  <header class="bar">
+    <button id="back" class="icon" aria-label="Back">‹</button>
+    <div class="who"><strong>Stranger</strong><small id="chat-state">Online chat</small></div>
+    <button id="btn-block" class="icon" title="Block" aria-label="Block">🚫</button>
+    <button id="btn-report" class="icon" title="Report" aria-label="Report">⚑</button>
+    <button id="btn-end" class="danger">End chat</button>
+  </header>
+  <div id="msgs" class="msgs"></div>
+  <div id="banner" class="banner hidden">This chat has ended. <button id="banner-home" class="link">Back to home</button></div>
+  <form id="form" class="composer" autocomplete="off">
+    <input id="msg-in" maxlength="500" placeholder="Type a message… (tap a message to react)">
+    <button class="primary" type="submit">Send</button>
+  </form>
+</main>
+
+<dialog id="rdlg">
+  <form method="dialog" id="rform">
+    <h3>Report this user</h3>
+    <select id="r-reason" required>
+      <option value="">Choose a reason</option>
+      <option>Abuse / harassment</option>
+      <option>Spam / advertising</option>
+      <option>Sexual or obscene content</option>
+      <option>Threats</option>
+      <option>Something else</option>
+    </select>
+    <textarea id="r-note" maxlength="300" rows="3" placeholder="Anything else to add? (optional)"></textarea>
+    <p class="muted">The last 10 messages will be attached as evidence.</p>
+    <div class="inline"><button value="cancel" class="ghost" type="button" id="r-cancel">Cancel</button><button class="primary" type="submit">Send</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast hidden"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
