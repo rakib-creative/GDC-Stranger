@@ -12,9 +12,9 @@ const DAY = 864e5, EMOJIS = ["❤️", "😂", "👍", "😮", "😢", "🔥"], 
 
 let me, myCode, blocks = new Set(), other = null, chatId = null, lastMsgs = [];
 let searching = false, busy = false, cands = [], qUnsub = null, lUnsub = null, tickT = null, beatT = null;
-let chatUnsubs = [], lastSend = 0;
+let chatUnsubs = [], lastSend = 0, searchStart = 0;
 
-function toast(t) { const x = $("#toast"); x.textContent = t; x.classList.remove("hidden"); clearTimeout(toast.t); toast.t = setTimeout(() => x.classList.add("hidden"), 3000); }
+function toast(t, ms = 3500) { const x = $("#toast"); x.textContent = t; x.classList.remove("hidden"); clearTimeout(toast.t); toast.t = setTimeout(() => x.classList.add("hidden"), ms); }
 
 /* ---------- boot ---------- */
 onAuthStateChanged(auth, async u => {
@@ -63,6 +63,10 @@ const newChat = (o, kind) => ({ members: [me, o], status: "open", kind, createdA
 
 function watchChats() {
   onSnapshot(query(collection(db, "chats"), where("members", "array-contains", me)), s => {
+    if (searching) s.docChanges().forEach(ch => {
+      const c = ch.doc.data();
+      if (ch.type !== "removed" && c.kind === "random" && c.status === "open" && (!c.createdAt || c.createdAt.toMillis() > searchStart - 30000)) { stopSearch(false); openChat(ch.doc.id); }
+    });
     const ul = $("#chat-list"); ul.replaceChildren();
     const open = s.docs.filter(d => d.data().status === "open")
       .sort((a, b) => (b.data().createdAt?.seconds || 9e9) - (a.data().createdAt?.seconds || 9e9));
@@ -70,7 +74,9 @@ function watchChats() {
     open.forEach(d => {
       const c = d.data(), li = el("li"), t = c.createdAt ? c.createdAt.toDate().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "now";
       li.append(el("span", "", (c.kind === "direct" ? "UID chat" : "Stranger") + " · " + t));
-      const b = el("button", "ghost", "Open"); b.onclick = () => openChat(d.id); li.append(b); ul.append(li);
+      const b = el("button", "ghost", "Open"); b.onclick = () => openChat(d.id);
+      const x = el("button", "ghost", "End"); x.onclick = () => updateDoc(doc(db, "chats", d.id), { status: "ended", endedBy: me }).catch(() => toast("Could not end chat"));
+      const g = el("span", "inline"); g.append(b, x); li.append(g); ul.append(li);
     });
   }, () => {});
 }
@@ -78,7 +84,7 @@ function watchChats() {
 /* ---------- matching ---------- */
 async function startSearch() {
   if (searching) return;
-  searching = true; show("searching");
+  searching = true; searchStart = Date.now(); show("searching");
   const qref = doc(db, "queue", me);
   try {
     await deleteDoc(qref).catch(() => {});
@@ -118,7 +124,7 @@ function stopSearch(cancel) {
 function openChat(id) {
   closeChat(); chatId = id; lastMsgs = [];
   $("#msgs").replaceChildren(); $("#banner").classList.add("hidden"); $("#msg-in").disabled = false;
-  show("chat");
+  show("chat"); setTimeout(() => $("#msg-in").focus(), 100);
   chatUnsubs.push(onSnapshot(doc(db, "chats", id), s => {
     const c = s.data(); if (!c) return;
     other = c.members.find(m => m !== me);
@@ -126,12 +132,14 @@ function openChat(id) {
     $("#banner").classList.toggle("hidden", !ended);
     $("#msg-in").disabled = ended;
     $("#btn-end").classList.toggle("hidden", ended);
-    $("#chat-state").textContent = ended ? (c.endedBy === me ? "You ended the chat" : "They ended the chat") : "Online chat";
-  }, () => { toast("Could not open chat"); goHome(); }));
-  chatUnsubs.push(onSnapshot(query(collection(db, "chats", id, "messages"), orderBy("ts"), limitToLast(100)), renderMsgs));
+    $("#chat-state").innerHTML = ended ? "" : '<span class="dot"></span>';
+    $("#chat-state").append(ended ? (c.endedBy === me ? "You ended the chat" : "They ended the chat") : "Online chat");
+  }, e => { toast("Could not open chat: " + (e.code || e.message), 10000); goHome(); }));
+  chatUnsubs.push(onSnapshot(query(collection(db, "chats", id, "messages"), orderBy("ts"), limitToLast(100)), renderMsgs, e => toast("Messages error: " + (e.code || e.message), 10000)));
 }
 function closeChat() { chatUnsubs.forEach(u => u()); chatUnsubs = []; }
 function goHome() { closeChat(); chatId = null; show("home"); }
+$("#btn-next").onclick = async () => { if (chatId) await endChat(); closeChat(); chatId = null; startSearch(); };
 $("#back").onclick = goHome; $("#banner-home").onclick = goHome;
 
 function renderMsgs(s) {
