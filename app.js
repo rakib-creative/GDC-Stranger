@@ -5,7 +5,7 @@ import {
   limitToLast, limit, onSnapshot, serverTimestamp, writeBatch, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const BUILD = "3";
+const BUILD = "4";
 const dummy = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : dummy()), set: () => true, apply: () => dummy() });
 const $ = s => document.querySelector(s) || dummy();
 if (document.querySelector('meta[name="build"]')?.content !== BUILD) setTimeout(() => { const t = document.getElementById("toast"); if (t) { t.textContent = "Some files are old. Upload ALL files (index.html, app.js, style.css, firebase-config.js) and refresh."; t.classList.remove("hidden"); } }, 1500);
@@ -17,6 +17,8 @@ let me, myCode, blocks = new Set(), other = null, chatId = null, lastMsgs = [];
 let searching = false, busy = false, cands = [], qUnsub = null, lUnsub = null, tickT = null, beatT = null;
 let chatUnsubs = [], lastSend = 0, searchStart = 0;
 
+window.addEventListener("error", e => toast("Error: " + (e.message || "unknown"), 10000));
+window.addEventListener("unhandledrejection", e => toast("Error: " + (e.reason?.code || e.reason?.message || "unknown"), 10000));
 function toast(t, ms = 3500) { const x = $("#toast"); x.textContent = t; x.classList.remove("hidden"); clearTimeout(toast.t); toast.t = setTimeout(() => x.classList.add("hidden"), ms); }
 
 /* ---------- boot ---------- */
