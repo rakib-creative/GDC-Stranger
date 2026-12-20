@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="build" content="4">
+<meta name="build" content="6">
 <meta name="theme-color" content="#6c5ce7">
 <title>GDC Stranger</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,7 +33,9 @@
           <div><small>Your UID · share it so friends can find you</small><strong id="my-code">······</strong></div>
           <button id="copy-code" class="ghost" type="button">Copy</button>
         </div>
+        <div class="online"><span class="dot live"></span><b id="online-n">–</b> people online now</div>
         <button id="start" class="primary big" type="button">Talk to a stranger</button>
+        <p class="hint">👆 Tap the button to be matched with a random person instantly. Use <b>Next</b> to meet someone else or <b>End</b> to leave.</p>
       </section>
       <section class="panel">
         <label for="uid-in">Have a friend's UID?</label>
@@ -48,7 +50,14 @@
       <ul id="chat-list" class="list"><li class="muted">No chats yet</li></ul>
     </section>
   </div>
-  <p class="foot">GDC Stranger · be kind, be safe · v4</p>
+  <p class="foot">GDC Stranger · be kind, be safe · v6</p>
+</main>
+
+<main id="banned" class="screen center hidden">
+  <div class="logo">🚫</div>
+  <h2>Your access has been suspended</h2>
+  <p class="muted">This account was suspended after reports were reviewed.</p>
+  <p id="ban-reason" class="muted"></p>
 </main>
 
 <main id="searching" class="screen center hidden">
