@@ -82,6 +82,11 @@ dialog form{display:grid;gap:14px}
 dialog p{margin:0}
 dialog .inline button{flex:1}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--solid);padding:12px 18px;border-radius:14px;z-index:9;max-width:90vw;box-shadow:var(--shadow);text-align:center}
+.online{display:flex;align-items:center;gap:8px;justify-content:center;margin-bottom:12px;color:var(--mute);font-size:.95rem}
+.online b{color:var(--ink);font-size:1.1rem}
+.dot.live{animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+.hint{margin:12px 0 0;color:var(--mute);font-size:.9rem;text-align:center}
 @media (min-width:900px){
   .grid{grid-template-columns:1.1fr 1fr;gap:18px}
   h1{font-size:2.5rem}
