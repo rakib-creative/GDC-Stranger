@@ -2,15 +2,15 @@ import { auth, db } from "./firebase-config.js";
 import { signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   doc, getDoc, setDoc, deleteDoc, updateDoc, addDoc, collection, query, where, orderBy,
-  limitToLast, limit, onSnapshot, serverTimestamp, writeBatch, deleteField
+  limitToLast, limit, onSnapshot, serverTimestamp, writeBatch, deleteField, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const BUILD = "4";
+const BUILD = "6";
 const dummy = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : dummy()), set: () => true, apply: () => dummy() });
 const $ = s => document.querySelector(s) || dummy();
 if (document.querySelector('meta[name="build"]')?.content !== BUILD) setTimeout(() => { const t = document.getElementById("toast"); if (t) { t.textContent = "Some files are old. Upload ALL files (index.html, app.js, style.css, firebase-config.js) and refresh."; t.classList.remove("hidden"); } }, 1500);
 const el = (t, c = "", txt = "") => { const e = document.createElement(t); if (c) e.className = c; if (txt) e.textContent = txt; return e; };
-const show = id => document.querySelectorAll(".screen").forEach(s => s.classList.toggle("hidden", s.id !== id));
+const show = id => { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("hidden", s.id !== id)); if (id === "home") setTimeout(refreshOnline, 0); };
 const DAY = 864e5, EMOJIS = ["❤️", "😂", "👍", "😮", "😢", "🔥"], CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 let me, myCode, blocks = new Set(), other = null, chatId = null, lastMsgs = [];
@@ -26,6 +26,8 @@ onAuthStateChanged(auth, async u => {
   if (!u) { try { await signInAnonymously(auth); } catch (e) { toast("Sign-in failed: " + e.code); } return; }
   me = u.uid;
   try { await ensureProfile(); } catch (e) { toast("Could not create profile: " + e.code); return; }
+  if (await checkBan()) return;
+  startPresence();
   onSnapshot(collection(db, "users", me, "blocks"), s => { blocks = new Set(s.docs.map(d => d.id)); });
   watchChats();
   $("#my-code").textContent = myCode;
@@ -41,6 +43,29 @@ async function ensureProfile() {
     catch (e) { /* retry with a new code */ }
   }
   throw { code: "code-gen-failed" };
+}
+
+/* ---------- ban + presence ---------- */
+async function checkBan() {
+  try {
+    const b = await getDoc(doc(db, "bans", me));
+    if (b.exists()) { $("#ban-reason").textContent = b.data().reason || ""; searching = false; closeChat(); show("banned"); return true; }
+  } catch (e) { /* no readable ban doc = not banned */ }
+  return false;
+}
+let lastCount = 0;
+function startPresence() {
+  const ref = doc(db, "presence", me);
+  const beat = () => { if (document.visibilityState === "visible") setDoc(ref, { ts: Date.now(), expireAt: new Date(Date.now() + DAY) }).catch(() => {}); };
+  beat(); setInterval(beat, 90000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { beat(); refreshOnline(); } });
+  addEventListener("pagehide", () => deleteDoc(ref).catch(() => {}));
+  setInterval(refreshOnline, 90000);
+}
+async function refreshOnline() {
+  if (document.visibilityState !== "visible" || $("#home").classList.contains("hidden") || Date.now() - lastCount < 20000) return;
+  lastCount = Date.now();
+  try { const r = await getCountFromServer(query(collection(db, "presence"), where("ts", ">", Date.now() - 180000))); $("#online-n").textContent = Math.max(1, r.data().count); } catch (e) { /* keep old number */ }
 }
 
 /* ---------- home ---------- */
@@ -94,7 +119,7 @@ async function startSearch() {
   try {
     await deleteDoc(qref).catch(() => {});
     await setDoc(qref, { uid: me, status: "waiting", ts: Date.now() });
-  } catch (e) { searching = false; show("home"); return toast("Could not join the queue: " + e.code); }
+  } catch (e) { searching = false; if (await checkBan()) return; show("home"); return toast("Could not join the queue: " + e.code); }
 
   qUnsub = onSnapshot(qref, { includeMetadataChanges: true }, s => {
     if (s.metadata.hasPendingWrites) return; // ignore optimistic local writes (a rejected claim must not open a phantom chat)
@@ -187,6 +212,7 @@ async function send() {
   try { await addDoc(collection(db, "chats", chatId, "messages"), { from: me, text, ts: serverTimestamp(), reactions: {}, expireAt: new Date(Date.now() + 7 * DAY) }); }
   catch (err) {
     inp.value = text; let why = "";
+    if (await checkBan()) return;
     try { const c = (await getDoc(doc(db, "chats", chatId))).data(); if (c && c.status !== "open") why = " (the other person ended this chat)"; } catch (e2) { why = " (cannot read chat: " + (e2.code || e2.message) + ")"; }
     toast("Message not sent: " + (err.code || err.message) + why, 9000);
   }
@@ -214,6 +240,7 @@ $("#rform").onsubmit = async e => {
   const reason = $("#r-reason").value;
   if (!reason || !other) return e.preventDefault();
   try {
+    await setDoc(doc(db, "reportedChats", chatId), { ts: serverTimestamp() }).catch(() => {}); // marks this chat as reported
     await addDoc(collection(db, "reports"), { reporter: me, reported: other, chatId, reason, note: $("#r-note").value.trim().slice(0, 300), evidence: lastMsgs.slice(-10), ts: serverTimestamp() });
     toast("Report submitted. You can also block this user.");
   } catch (err) { toast("Report failed"); }
